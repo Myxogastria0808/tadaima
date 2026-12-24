@@ -3,7 +3,7 @@ title: Introduction
 description: What is @myxogastria0808/tadaima and why use it
 ---
 
-import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
 ## What is @myxogastria0808/tadaima?
 
@@ -23,13 +23,21 @@ You bring the UI — use any GTK4 widget to design your login screen.
 - **No Astal Greet dependency** — @myxogastria0808/tadaima implements the greetd IPC protocol directly, removing the need for `gi://AstalGreet`
 - **TypeScript first** — full type safety with JSDoc documentation
 - **Framework agnostic** — works with AGS/Gnim JSX, but the library itself has no UI opinions
-- **Distro agnostic** — works on NixOS, Arch-based distributions, and any system with greetd and Nix.
+- **Distro agnostic** — targets NixOS, Arch-based distributions, and any system with greetd and Nix
 
 ## Architecture
 
 @myxogastria0808/tadaima is built on top of [greetd](https://sr.ht/~kennylevinsen/greetd/), a minimal and flexible login manager daemon for Linux. greetd handles the low-level authentication (via PAM) and session lifecycle, while exposing a simple IPC protocol over a Unix socket. @myxogastria0808/tadaima implements this [greetd-ipc(7)](https://man.archlinux.org/man/greetd-ipc.7.en) protocol — sending JSON requests and receiving responses — so your greeter can authenticate users and start sessions without dealing with the socket or protocol details directly.
 
 ## Getting Started
+
+<Aside type="caution" title="Keep another way to log in">
+  A broken greeter locks you out of the graphical login. Before you enable one, make sure that you can log in on a text
+  console: press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F2</kbd> on the login screen. On NixOS you can also boot the
+  previous generation.
+</Aside>
+
+@myxogastria0808/tadaima is developed and used on NixOS. The Arch Linux and Nix (non-NixOS) guides have not been verified on real installations yet — please [report](https://github.com/Myxogastria0808/tadaima/issues) what you run into.
 
 Choose your platform to get started:
 

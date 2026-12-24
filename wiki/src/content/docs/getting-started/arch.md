@@ -8,7 +8,7 @@ description: Getting started with @myxogastria0808/tadaima on Arch-based distrib
 Install system dependencies:
 
 ```sh
-pacman -S greetd cage corepack
+sudo pacman -S greetd cage nodejs pnpm
 yay -S aylurs-gtk-shell
 ```
 
@@ -66,7 +66,7 @@ This runs `ags bundle src/app.tsx greeter` and produces a `greeter` executable i
 Copy the built binary to a system-accessible location:
 
 ```sh
-sudo cp ./greeter /usr/local/bin/my-greeter
+sudo install -m 755 ./greeter /usr/local/bin/my-greeter
 ```
 
 ## 6. Configure greetd

@@ -34,7 +34,7 @@ Build your own Linux login screen with GTK4 and TypeScript (JSX). tadaima handle
 ## Quick Start
 
 ```sh
-npx create-tadaima my-greeter
+npx @myxogastria0808/create-tadaima my-greeter
 ```
 
 ## What tadaima provides
@@ -89,6 +89,8 @@ const Greeter = (): void => {
       loginButton.sensitive = false;
       loginButton.label = 'Logging in...';
     },
+    // greetd starts the session once the greeter has exited
+    onSuccess: () => app.quit(),
     onError: (message) => {
       errorLabel.label = message;
       errorLabel.visible = true;

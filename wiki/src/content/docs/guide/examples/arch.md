@@ -17,14 +17,14 @@ description: Using pre-built example greeters on Arch-based distributions
 ## Prerequisites
 
 ```sh
-pacman -S greetd cage
+sudo pacman -S greetd cage git nodejs pnpm
 yay -S aylurs-gtk-shell
 ```
 
 If you use the `movie` example (video wallpaper), also install GStreamer:
 
 ```sh
-pacman -S gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav gstreamer-vaapi
+sudo pacman -S gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-va
 ```
 
 ## Setup
@@ -45,7 +45,7 @@ Replace `movie` with `minimal`, `simple`, or `image` to use a different example.
 ### 2. Install the greeter binary
 
 ```sh
-sudo cp ./my-greeter /usr/local/bin/my-greeter
+sudo install -m 755 ./my-greeter /usr/local/bin/my-greeter
 ```
 
 ### 3. Configure greetd
@@ -61,7 +61,14 @@ command = "dbus-run-session cage -s -d -- /usr/local/bin/my-greeter"
 user = "greeter"
 ```
 
-### 4. Setting a wallpaper (image / movie only)
+### 4. Create cache directory
+
+```sh
+sudo mkdir -p /var/cache/tadaima
+sudo chown greeter:greeter /var/cache/tadaima
+```
+
+### 5. Set a wallpaper (image / movie only)
 
 If you chose `minimal` or `simple`, skip this step — they don't use a wallpaper.
 
@@ -73,11 +80,9 @@ sudo cp /path/to/wallpaper.png /var/cache/tadaima/wallpaper.png
 sudo chown greeter:greeter /var/cache/tadaima/wallpaper.png
 ```
 
-### 5. Create cache directory and enable greetd
+### 6. Enable greetd
 
 ```sh
-sudo mkdir -p /var/cache/tadaima
-sudo chown greeter:greeter /var/cache/tadaima
 sudo systemctl enable greetd
 ```
 

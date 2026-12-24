@@ -77,28 +77,29 @@ Replace `.movie` with `.minimal`, `.simple`, or `.image` to use a different exam
 - **`imports`** — Loads the @myxogastria0808/tadaima NixOS module, which defines the `services.tadaima` options.
 - **`services.tadaima.enable`** — When `true`, the module automatically:
   - Enables and configures `services.greetd` with the launch chain: `dbus-run-session` → `cage -s -d` → `greeter binary`.
+  - Makes the Wayland sessions of all enabled compositors and desktops available to the greeter.
   - Creates the cache directory (`/var/cache/tadaima`) owned by the `greeter` user via `systemd.tmpfiles.rules`. @myxogastria0808/tadaima uses this to persist the last selected user and session across reboots.
 - **`services.tadaima.package`** — The greeter binary package to launch. Here it points to one of @myxogastria0808/tadaima's pre-built examples.
-- **`services.tadaima.cachePath`** — (optional, default: `/var/cache/tadaima`) Override the cache directory location if needed.
+- **`services.tadaima.cachePath`** — (optional, default: `/var/cache/tadaima`) The cache directory to create. Only change it for your own greeter: it must contain the `cachePath` file passed to `createGreeter`, and the examples use the default.
 
-### 3. Set a wallpaper (image / movie only)
+### 3. Apply
+
+```sh
+sudo nixos-rebuild switch
+```
+
+### 4. Set a wallpaper (image / movie only)
 
 If you chose `minimal` or `simple`, skip this step — they don't use a wallpaper.
 
 The `image` example expects `/var/cache/tadaima/wallpaper.png`.
 The `movie` example expects `/var/cache/tadaima/wallpaper.mp4`.
 
-Manually copy your wallpaper (e.g. when wallpaprer.png are settied as a greeter wallpaper):
+Copy your wallpaper into the cache directory. For example, for `image`:
 
 ```sh
 sudo cp /path/to/wallpaper.png /var/cache/tadaima/wallpaper.png
 sudo chown greeter:greeter /var/cache/tadaima/wallpaper.png
-```
-
-### 4. Apply
-
-```sh
-sudo nixos-rebuild switch
 ```
 
 Reboot and you should see the example greeter on the login screen.

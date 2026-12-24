@@ -161,7 +161,7 @@ Then import the module and enable it in your NixOS configuration:
 
   services.my-greeter = {
     enable = true;
-    # cachePath = "/var/cache/tadaima";  # default
+    # cachePath = "/var/cache/tadaima";  # default, must contain the cachePath file set in Greeter.tsx
   };
 }
 ```
@@ -169,6 +169,7 @@ Then import the module and enable it in your NixOS configuration:
 The module automatically:
 
 - Enables and configures `services.greetd` with dbus-run-session + cage
+- Makes the Wayland sessions of all enabled compositors and desktops available to the greeter
 - Creates the cache directory (`/var/cache/tadaima`) owned by the `greeter` user
 
 ## 8. Apply
