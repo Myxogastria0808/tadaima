@@ -1,7 +1,7 @@
 name: preview-wiki
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
 
 on:
@@ -40,22 +40,24 @@ jobs:
           workingDirectory: 'wiki'
           command: |
             versions upload --message "Deployed a Preview by GitHub Actions: branch ${{ github.ref_name }}"
+      # Pass values through `env`, never `${{ }}` in `run`: it is pasted into the script unescaped.
       - name: Create Preview Summary File (Success Pattern)
         id: create-success-summary
         env:
+          REF_NAME: ${{ github.ref_name }}
           COMMIT_SHA: ${{ github.sha }}
           COMMAND_OUTPUT: ${{ steps.preview.outputs.command-output }}
           DEPLOYMENT_URL: ${{ steps.preview.outputs.deployment-url }}
         if: ${{ steps.preview.outcome == 'success' }}
         run: |
           cat << EOF > preview-summary.md
-          # Deploying ${{ github.ref_name }} with 🚀 Cloudflare Workers
+          # Deploying ${REF_NAME} with 🚀 Cloudflare Workers
           ---
           <table>
             <tbody>
               <tr>
                 <td>Latest commit:</td>
-                <td>${{ env.COMMIT_SHA }}</td>
+                <td>${COMMIT_SHA}</td>
               </tr>
               <tr>
                 <td>Status:</td>
@@ -63,30 +65,31 @@ jobs:
               </tr>
               <tr>
                 <td>Preview URL:</td>
-                <td><a target="_blank" rel="noopener noreferrer" href="${{ env.DEPLOYMENT_URL }}">${{ env.DEPLOYMENT_URL }}</a></td>
+                <td><a target="_blank" rel="noopener noreferrer" href="${DEPLOYMENT_URL}">${DEPLOYMENT_URL}</a></td>
               </tr>
             </tbody>
           </table>
 
           <details>
             <summary>View logs</summary>
-            ${{ env.COMMAND_OUTPUT }}
+            ${COMMAND_OUTPUT}
           </details>
           EOF
       - name: Create Preview Summary File (Failure Pattern)
         id: create-failed-summary
         env:
+          REF_NAME: ${{ github.ref_name }}
           COMMIT_SHA: ${{ github.sha }}
         if: ${{ steps.preview.outcome != 'success' }}
         run: |
           cat << EOF > preview-summary.md
-          # Deploying ${{ github.ref_name }} with 🚀 Cloudflare Workers
+          # Deploying ${REF_NAME} with 🚀 Cloudflare Workers
           ---
           <table>
             <tbody>
               <tr>
                 <td>Latest commit:</td>
-                <td>${{ env.COMMIT_SHA }}</td>
+                <td>${COMMIT_SHA}</td>
               </tr>
               <tr>
                 <td>Status:</td>
