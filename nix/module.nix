@@ -31,7 +31,10 @@ in
     cachePath = lib.mkOption {
       type = lib.types.str;
       default = "/var/cache/tadaima";
-      description = "Directory for greeter state cache (user/session persistence).";
+      description = ''
+        Directory to create for the greeter state cache (user/session persistence).
+        It must contain the `cachePath` file that the greeter passes to `createGreeter`.
+      '';
     };
   };
 
@@ -50,6 +53,12 @@ in
       enable = true;
       settings.default_session.command = "${pkgs.dbus}/bin/dbus-run-session ${lib.getExe pkgs.cage} -s -d -- ${cfg.package}/bin/greeter";
     };
+
+    # Expose the sessions of all enabled compositors and desktops under
+    # /run/current-system/sw/share/wayland-sessions. Most of their modules only
+    # register the session with NixOS, which would leave the greeter without any.
+    environment.systemPackages = [ config.services.displayManager.sessionData.desktops ];
+    environment.pathsToLink = [ "/share/wayland-sessions" ];
 
     # Cache directory owned by the greeter user for state persistence.
     systemd.tmpfiles.rules = [
