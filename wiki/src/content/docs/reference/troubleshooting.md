@@ -47,8 +47,8 @@ On NixOS, use the NixOS module, which puts the sessions of all enabled composito
 
 **Cause**: PAM asked for more than a password, for example for a one-time code.
 
-**Fix**: This is not supported yet. Remove the additional factor from the PAM
-service `greetd`.
+**Fix**: There is none yet, see [Security](/reference/security/#limitations). If your
+accounts need a second factor, use a different greeter instead of removing the factor.
 
 ## The session starts 5 seconds after logging in
 

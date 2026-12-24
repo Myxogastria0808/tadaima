@@ -106,8 +106,9 @@ jobs:
       - name: Comment Preview Summary
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          gh pr comment ${{ github.event.pull_request.number }} --body-file preview-summary.md
+          gh pr comment "${PR_NUMBER}" --body-file preview-summary.md
       - name: Check Deploy Status
         if: ${{ steps.preview.outcome != 'success' }}
         run: |
