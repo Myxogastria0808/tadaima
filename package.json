@@ -9,6 +9,7 @@
     "lint:check": "oxlint --ignore-pattern '**/*.astro' . && pnpm -C wiki exec eslint .",
     "tadaima:pub": "pnpm -C packages/tadaima pub",
     "tadaima:unpub": "pnpm -C packages/tadaima unpub",
+    "tadaima:test": "pnpm -C packages/tadaima test",
     "tadaima:typedoc:build": "pnpm -C packages/tadaima typedoc:build",
     "tadaima:typedoc:preview": "pnpm -C packages/tadaima typedoc:preview",
     "create-tadaima:pub": "pnpm -C packages/create-tadaima pub",

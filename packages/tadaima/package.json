@@ -29,6 +29,7 @@
   "scripts": {
     "pub": "pnpm publish --access=public",
     "unpub": "pnpm unpublish @myxogastria0808/tadaima@${npm_config_v}",
+    "test": "ags run --gtk 4 __tests__/greeter.test.ts",
     "typedoc:build": "typedoc",
     "typedoc:preview": "browser-sync start --server docs --no-open"
   },
