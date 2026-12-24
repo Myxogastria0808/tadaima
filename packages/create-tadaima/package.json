@@ -23,6 +23,7 @@
     "unpub": "pnpm unpublish @myxogastria0808/create-tadaima@${npm_config_v}",
     "dev": "tsup && cd ../../ && mkdir -p tmp && cd tmp && node ../packages/create-tadaima/dist/cli.js",
     "build": "tsup",
+    "prepack": "tsup",
     "start": "node dist/cli.js",
     "test": "vitest run --typecheck",
     "typedoc:build": "typedoc",

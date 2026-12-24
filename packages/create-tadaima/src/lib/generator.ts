@@ -7,7 +7,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ProjectConfigType } from './prompts';
-import { isCurrentWorkingDirectory } from './validate';
+import { isCurrentWorkingDirectory, toProjectName } from './validate';
 
 /**
  * Recursively copies a directory, replacing `{{projectName}}` in file contents.
@@ -23,7 +23,8 @@ const copyDir = async (src: string, target: string, projectName: string): Promis
   for (const entry of entries) {
     // Construct the absolute paths for the source and target entries
     const srcPath = path.join(src, entry.name);
-    const targetPath = path.join(target, entry.name);
+    // npm leaves .gitignore files out of packages, so the template is stored as _gitignore
+    const targetPath = path.join(target, entry.name === '_gitignore' ? '.gitignore' : entry.name);
 
     if (entry.isDirectory()) {
       // If the entry is a directory, create the corresponding target directory and recursively copy its contents
@@ -44,7 +45,7 @@ const copyDir = async (src: string, target: string, projectName: string): Promis
  * Generates a tadaima greeter project from templates.
  * Copies common files and platform-specific files to the target directory.
  * When a cwd indicator (`.`, `./`, `./.`) is given as project name,
- * the directory basename is used for `{{projectName}}` substitution.
+ * a name derived from the directory basename is used for `{{projectName}}` substitution.
  *
  * @param config - Project configuration (project name and platform)
  * @returns Absolute path to the generated project directory
@@ -53,8 +54,10 @@ const copyDir = async (src: string, target: string, projectName: string): Promis
 export const generateTemplate = async (config: ProjectConfigType): Promise<string> => {
   const templatesDir = path.resolve(import.meta.dirname, '..', 'templates');
   const targetDir = path.resolve(process.cwd(), config.projectName);
-  // Use directory basename as project name when cwd is specified (e.g. ".")
-  const projectName = isCurrentWorkingDirectory(config.projectName) ? path.basename(targetDir) : config.projectName;
+  // Derive the project name from the directory when cwd is specified (e.g. ".")
+  const projectName = isCurrentWorkingDirectory(config.projectName)
+    ? toProjectName(path.basename(targetDir))
+    : config.projectName;
 
   // Check if target directory already exists and is non-empty
   try {

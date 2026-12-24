@@ -15,14 +15,31 @@ export const isCurrentWorkingDirectory = (value: string): boolean => {
 };
 
 /**
+ * Derives a valid project name from a directory name, e.g. `My Greeter` becomes `my-greeter`.
+ *
+ * @param dirName - The directory basename
+ * @returns A name that is safe to use in `package.json` and `flake.nix`
+ */
+export const toProjectName = (dirName: string): string => {
+  const name = dirName
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
+  return name || 'my-greeter';
+};
+
+/**
  * Validates a project name against npm package naming rules.
  * Current working directory indicators (`.`, `./`, `./.`) are always valid.
+ * Scoped names are rejected because the name is also used for the Nix derivation.
  *
  * @param value - The project name to validate
  * @returns `true` if valid, or an error message string if invalid
  */
 export const isValidProjectName = (value: string): true | string => {
   if (isCurrentWorkingDirectory(value)) return true;
+
+  if (value.startsWith('@')) return 'Invalid project name: scoped names are not supported';
 
   const result = validate(value);
   if (result.validForNewPackages) return true;

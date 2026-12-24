@@ -42,16 +42,16 @@
       nixosModules.default =
         { config, pkgs, lib, ... }:
         let
-          cfg = config.services.{{projectName}};
+          cfg = config.services."{{projectName}}";
         in
         {
-          options.services.{{projectName}} = {
+          options.services."{{projectName}}" = {
             enable = lib.mkEnableOption "{{projectName}} greetd greeter";
 
             cachePath = lib.mkOption {
               type = lib.types.str;
               default = "/var/cache/tadaima";
-              description = "Directory for greeter state cache.";
+              description = "Directory for greeter state cache. Must contain the cachePath file used in Greeter.tsx.";
             };
           };
 
@@ -62,6 +62,10 @@
                 self.packages.${system}.default
               }/bin/greeter";
             };
+
+            # Make the sessions of all enabled compositors visible to the greeter
+            environment.systemPackages = [ config.services.displayManager.sessionData.desktops ];
+            environment.pathsToLink = [ "/share/wayland-sessions" ];
 
             systemd.tmpfiles.rules = [
               "d ${cfg.cachePath} 0755 greeter greeter -"

@@ -184,4 +184,41 @@ describe('cli', () => {
       expect(pkg.name).not.toBe('.');
     });
   });
+
+  test.concurrent('derives a valid name from the current directory', () => {
+    withTmpDir((tmpDir) => {
+      const projectDir = path.join(tmpDir, 'My "Greeter" ${x}');
+      fs.mkdirSync(projectDir);
+      run(['.', '-p', 'nixos'], projectDir);
+
+      const pkg = JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf-8'));
+      expect(pkg.name).toBe('my-greeter-x');
+      expect(fs.readFileSync(path.join(projectDir, 'flake.nix'), 'utf-8')).toContain('services."my-greeter-x"');
+    });
+  });
+
+  test.concurrent('fails with a scoped project name', () => {
+    withTmpDir((tmpDir) => {
+      expect(() => run(['@scope/greeter', '-p', 'arch'], tmpDir)).toThrow();
+    });
+  });
+
+  // npm silently drops some files (e.g. .gitignore), which only shows up after publishing
+  test('the packed package contains every template file', () => {
+    withTmpDir((tmpDir) => {
+      const packageDir = path.resolve(import.meta.dirname, '..');
+      execaCommandSync(`pnpm pack --pack-destination ${tmpDir}`, { cwd: packageDir });
+      const [tarball] = fs.readdirSync(tmpDir);
+      const packed = execaCommandSync(`tar -tzf ${path.join(tmpDir, tarball)}`).stdout.split('\n');
+
+      const templatesDir = path.join(packageDir, 'templates');
+      const templates = fs
+        .readdirSync(templatesDir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join('package/templates', path.relative(templatesDir, entry.parentPath), entry.name));
+      expect(templates.length).toBeGreaterThan(0);
+      expect(packed).toEqual(expect.arrayContaining(templates));
+      expect(packed).toContain('package/dist/cli.js');
+    });
+  });
 });
