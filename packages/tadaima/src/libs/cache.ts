@@ -48,7 +48,10 @@ export class CacheManager {
     try {
       const [ok, contents] = GLib.file_get_contents(this.path);
       if (!ok) return null;
-      return JSON.parse(new TextDecoder().decode(contents));
+      const state = JSON.parse(new TextDecoder().decode(contents));
+      // GTK throws on non-string values, which would leave the login screen blank.
+      if (typeof state?.user !== 'string' || typeof state?.session !== 'string') return null;
+      return state;
     } catch (_) {
       return null;
     }

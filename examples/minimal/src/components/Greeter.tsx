@@ -4,7 +4,13 @@ import { createGreeter } from '@myxogastria0808/tadaima';
 
 const Greeter = (): void => {
   const { sessions, sessionNames, cache, createLoginHandler } = createGreeter({
-    sessionDirs: ['/usr/share/wayland-sessions', '/usr/share/xsessions'],
+    // NixOS first, then other distributions. Missing directories are skipped.
+    sessionDirs: [
+      '/run/current-system/sw/share/wayland-sessions',
+      '/run/current-system/sw/share/xsessions',
+      '/usr/share/wayland-sessions',
+      '/usr/share/xsessions',
+    ],
     cachePath: '/var/cache/tadaima/state.json',
   });
 
@@ -23,6 +29,8 @@ const Greeter = (): void => {
       loginButton.sensitive = false;
       loginButton.label = 'Logging in...';
     },
+    // greetd starts the session once the greeter has exited
+    onSuccess: () => app.quit(),
     onError: (message) => {
       errorLabel.label = message;
       errorLabel.visible = true;

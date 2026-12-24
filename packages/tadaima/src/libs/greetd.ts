@@ -127,10 +127,11 @@ export const greetd = {
   createSession: (username: string): Promise<GreetdResponse> => send({ type: 'create_session', username }),
 
   /**
-   * Respond to an authentication challenge (e.g. password prompt).
-   * @param response - The authentication response (typically a password).
+   * Respond to an authentication message (e.g. password prompt).
+   * @param response - The answer to a `visible` or `secret` prompt. Omit it to
+   *   acknowledge an `info` or `error` message, which must not be answered.
    */
-  postAuthResponse: (response: string): Promise<GreetdResponse> =>
+  postAuthResponse: (response?: string): Promise<GreetdResponse> =>
     send({ type: 'post_auth_message_response', response }),
 
   /**

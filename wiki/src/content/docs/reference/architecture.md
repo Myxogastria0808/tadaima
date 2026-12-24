@@ -55,9 +55,9 @@ pattern.
 1. User enters username and password
 2. @myxogastria0808/tadaima sends `create_session` to greetd via Unix socket
 3. greetd returns `auth_message` (or `success` / `error`)
-4. @myxogastria0808/tadaima sends `post_auth_message_response` with the password
-5. On success: @myxogastria0808/tadaima sends `start_session` with the selected session command
-6. On failure (`auth_error`): @myxogastria0808/tadaima returns the error to the UI for display, user can retry
+4. @myxogastria0808/tadaima answers each `auth_message` with `post_auth_message_response` — the password for the first `secret` prompt, no response for `info` and `error` — until greetd returns `success` or `error`. Any other prompt aborts the login.
+5. On `success`: @myxogastria0808/tadaima sends `start_session` with the selected session command, and the greeter exits so that greetd can start the session
+6. On any failure: @myxogastria0808/tadaima sends `cancel_session` and returns the error to the UI for display, user can retry
 
 ## greetd-ipc protocol
 
@@ -121,9 +121,11 @@ Requests for the session to be started using the provided command line, adding t
 | `cmd` | `string[]` | The command line to run as the session              |
 | `env` | `string[]` | Environment variables to add to the PAM environment |
 
+greetd joins `cmd` with spaces and runs the result through `/bin/sh -c`. @myxogastria0808/tadaima quotes the arguments of the session's `Exec` line accordingly.
+
 #### `cancel_session`
 
-Cancels the session that is currently under configuration.
+Cancels the session that is currently under configuration. Until then, a session that failed to authenticate makes greetd reject every new `create_session` with `a session is already being configured`.
 
 ```json
 { "type": "cancel_session" }

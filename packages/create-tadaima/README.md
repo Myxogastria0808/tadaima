@@ -34,7 +34,7 @@ Scaffold a [@myxogastria0808/tadaima](https://www.npmjs.com/package/@myxogastria
 ## Usage
 
 ```sh
-npx create-tadaima
+npx @myxogastria0808/create-tadaima
 ```
 
 Interactive prompts will ask for a project name and platform (Arch Linux / NixOS / Nix on other distro).
@@ -43,27 +43,33 @@ Interactive prompts will ask for a project name and platform (Arch Linux / NixOS
 
 ```sh
 # Specify everything (no prompts)
-npx create-tadaima my-greeter --platform nixos
+npx @myxogastria0808/create-tadaima my-greeter --platform nixos
 
 # Scaffold in current directory
-npx create-tadaima .
+npx @myxogastria0808/create-tadaima .
 
 # Show help
-npx create-tadaima --help
+npx @myxogastria0808/create-tadaima --help
 ```
 
 ### Generated project structure
 
 ```
 my-greeter/
+  .envrc             # NixOS / Nix only
+  .gitignore
+  .oxfmtrc.json
+  .oxlintrc.json
+  LICENSE
+  flake.nix          # NixOS / Nix only
   package.json
+  scripts/
+    build.sh
+    types.sh
   src/
     app.tsx
     global.css
     components/
       Greeter.tsx
       style.scss
-  flake.nix          # NixOS / Nix only
-  .envrc             # NixOS / Nix only
-  .gitignore
 ```

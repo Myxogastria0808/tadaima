@@ -39,7 +39,14 @@ command = "dbus-run-session cage -s -d -- /etc/greetd/greeter-link/bin/greeter"
 user = "greeter"
 ```
 
-### 3. Setting a wallpaper (image / movie only)
+### 3. Create cache directory
+
+```sh
+sudo mkdir -p /var/cache/tadaima
+sudo chown greeter:greeter /var/cache/tadaima
+```
+
+### 4. Set a wallpaper (image / movie only)
 
 If you chose `minimal` or `simple`, skip this step — they don't use a wallpaper.
 
@@ -51,11 +58,9 @@ sudo cp /path/to/wallpaper.png /var/cache/tadaima/wallpaper.png
 sudo chown greeter:greeter /var/cache/tadaima/wallpaper.png
 ```
 
-### 4. Create cache directory and enable greetd
+### 5. Enable greetd
 
 ```sh
-sudo mkdir -p /var/cache/tadaima
-sudo chown greeter:greeter /var/cache/tadaima
 sudo systemctl enable greetd
 ```
 

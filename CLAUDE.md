@@ -44,6 +44,13 @@ pnpm run lint               # Lint with auto-fix (oxlint + eslint)
 pnpm run lint:check         # Check lint (CI)
 ```
 
+### Tests
+
+```sh
+pnpm run tadaima:test          # Library tests against a fake greetd (runs on GJS via `ags run`)
+pnpm run create-tadaima:test   # CLI integration tests (vitest + execa)
+```
+
 ### Documentation
 
 ```sh
@@ -97,6 +104,8 @@ cage does not support `wlr-layer-shell`, so greeters must use `Gtk.ApplicationWi
 - **`sessions.ts`** — `SessionManager`: discovers and parses `.desktop` session files.
 - **`cache.ts`** — `CacheManager`: JSON state persistence with atomic writes (temp file + rename).
 
+Tests are in `packages/tadaima/__tests__/greeter.test.ts`. The fake greetd there mirrors greetd's own state machine: a session that failed to authenticate blocks new ones until `cancel_session` is sent.
+
 Public API is re-exported from `packages/tadaima/src/index.ts`.
 
 ### create-tadaima structure (`packages/create-tadaima/`)
@@ -109,7 +118,7 @@ Public API is re-exported from `packages/tadaima/src/index.ts`.
 - **`src/lib/types.ts`** — `PlatformType` (`arch` | `nixos` | `nix`).
 - **`src/index.ts`** — Re-exports for TypeDoc.
 - **`templates/`** — Project templates (common + platform-specific). Each platform has `scripts/build.sh`; common has `scripts/types.sh`.
-  - **`common/`** — Shared files: `.gitignore`, `LICENSE`, `src/`, `scripts/types.sh`, `.oxlintrc.json`, `.oxfmtrc.json`.
+  - **`common/`** — Shared files: `_gitignore` (written as `.gitignore`, which npm would leave out of the package), `LICENSE`, `src/`, `scripts/types.sh`, `.oxlintrc.json`, `.oxfmtrc.json`.
   - **`arch/`** — Arch Linux: `package.json` (with `@myxogastria0808/tadaima` dep), `scripts/build.sh` (`ags bundle`).
   - **`nixos/`** — NixOS: `package.json`, `flake.nix` (with nixosModules), `scripts/build.sh` (`nix build`).
   - **`nix/`** — Nix (non-NixOS): `package.json`, `flake.nix` (no nixosModules), `scripts/build.sh` (`nix build`).

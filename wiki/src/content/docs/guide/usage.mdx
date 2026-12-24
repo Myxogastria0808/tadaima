@@ -58,6 +58,10 @@ Session directories differ by distro:
 | NixOS      | `/run/current-system/sw/share/wayland-sessions/` | `/run/current-system/sw/share/xsessions/` |
 | Arch Linux | `/usr/share/wayland-sessions/`                   | `/usr/share/xsessions/`                   |
 
+:::caution[X11 sessions]
+The `Exec` command of a session is run as is, without starting an X server. Entries in `xsessions` therefore only work if their command starts one itself, for example through `startx`.
+:::
+
 ### Return value
 
 | Property             | Type                                 | Description                                                |
@@ -65,7 +69,7 @@ Session directories differ by distro:
 | `sessions`           | `Session[]`                          | Available sessions parsed from `.desktop` files            |
 | `sessionNames`       | `string[]`                           | Session display names — convenience for `Gtk.DropDown`     |
 | `cache.username`     | `string`                             | Last authenticated username, or `""` if no cache exists    |
-| `cache.sessionIndex` | `number`                             | Index of last session in `sessions`, or `-1` if not found  |
+| `cache.sessionIndex` | `number`                             | Index of last session in `sessions`, or `0` if not found   |
 | `createLoginHandler` | `(callbacks) => () => Promise<void>` | Factory function to create a login handler (see next step) |
 
 `sessions` is an array of `Session` objects. Each session has a `name` (display name from the `.desktop` file) and an `exec` (command to launch the session). `sessionNames` is simply `sessions.map(s => s.name)` — provided as a convenience for `Gtk.DropDown.new_from_strings`.
@@ -107,6 +111,8 @@ const handleLogin = createLoginHandler({
     loginButton.sensitive = false;
     loginButton.label = 'Logging in...';
   },
+  // greetd starts the session once the greeter has exited
+  onSuccess: () => app.quit(),
   onError: (message) => {
     errorLabel.label = message;
     errorLabel.visible = true;
@@ -130,15 +136,15 @@ These are **functions**, not static values. They are called when the user clicks
 
 #### Event callbacks
 
-| Callback      | Type                        | Required | When it's called                         |
-| ------------- | --------------------------- | -------- | ---------------------------------------- |
-| `onLoggingIn` | `() => void`                | No       | Login starts — disable UI, show spinner  |
-| `onSuccess`   | `() => void`                | No       | Login succeeded — state is already saved |
-| `onError`     | `(message: string) => void` | Yes      | Login failed — show error, re-enable UI  |
+| Callback      | Type                        | Required | When it's called                        |
+| ------------- | --------------------------- | -------- | --------------------------------------- |
+| `onLoggingIn` | `() => void`                | No       | Login starts — disable UI, show spinner |
+| `onSuccess`   | `() => void`                | No       | Login succeeded — exit the greeter here |
+| `onError`     | `(message: string) => void` | Yes      | Login failed — show error, re-enable UI |
 
-:::tip
-`onSuccess` is optional because greetd typically terminates the greeter process on successful login.
-The cache is saved before `onSuccess` is called, so even if the process exits, the state is persisted.
+:::caution[Exit on success]
+greetd starts the session once the greeter has exited, so call `app.quit()` in `onSuccess`. Otherwise greetd waits 5 seconds before it kills the greeter, and the password stays in the entry for that time.
+The cache is saved before `onSuccess` is called.
 :::
 
 ### What happens internally
@@ -148,9 +154,13 @@ When the returned handler function is called, it:
 1. **Concurrency guard** — if a login is already in progress, returns immediately.
 2. **Session validation** — calls `selectedSession()` and reports an error if `undefined`.
 3. **`onLoggingIn`** — calls the callback so you can update the UI.
-4. **greetd authentication** — sends `create_session`, `post_auth_message_response`, and `start_session` to greetd via Unix socket IPC.
-5. **On success** — saves the username and session name to the cache file, then calls `onSuccess`.
-6. **On error** — calls `onError` with the error description from greetd.
+4. **greetd authentication** — sends `create_session` to greetd via Unix socket IPC and answers its messages: the password goes to the first secret prompt, and informational messages are acknowledged. Once greetd reports success, sends `start_session`.
+5. **On success** — saves the username and session name to the cache file, then calls `onSuccess`. If the cache cannot be written, a warning is logged and the login continues.
+6. **On error** — cancels the greetd session so that the user can try again, then calls `onError`. A rejected login is always reported as `Authentication failed`, followed by any messages from PAM (e.g. that the account is locked).
+
+:::note[Password logins only]
+There is no way to ask the user a second question. If PAM asks for more than one password, such as a one-time code, the login is cancelled with `Unsupported authentication prompt`. See [Security](/reference/security/).
+:::
 
 ## Step 5: Build the GTK UI
 
@@ -301,6 +311,8 @@ const Greeter = (): void => {
       loginButton.sensitive = false;
       loginButton.label = 'Logging in...';
     },
+    // greetd starts the session once the greeter has exited
+    onSuccess: () => app.quit(),
     onError: (message) => {
       errorLabel.label = message;
       errorLabel.visible = true;

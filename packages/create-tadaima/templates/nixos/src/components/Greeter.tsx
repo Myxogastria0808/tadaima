@@ -26,6 +26,8 @@ const Greeter = (): void => {
       loginButton.sensitive = false;
       loginButton.label = 'Logging in...';
     },
+    // greetd starts the session once the greeter has exited
+    onSuccess: () => app.quit(),
     onError: (message) => {
       errorLabel.label = message;
       errorLabel.visible = true;

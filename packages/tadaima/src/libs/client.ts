@@ -49,10 +49,27 @@ export type LoginHandlerCallbacks = {
   selectedSession: () => Session | undefined;
   /** Called when login starts. Use to disable UI, show spinner, etc. */
   onLoggingIn?: () => void;
-  /** Called on successful login. State is already saved at this point. */
+  /**
+   * Called on successful login. State is already saved at this point.
+   *
+   * Exit the greeter here (`app.quit()`): greetd starts the session once the
+   * greeter is gone, and only kills it after a 5 second timeout.
+   */
   onSuccess?: () => void;
   /** Called on failure with the error description. */
   onError: (message: string) => void;
+};
+
+/**
+ * Turns a `.desktop` `Exec` line into the `cmd` array for `start_session`.
+ *
+ * greetd joins `cmd` with spaces and runs it through `/bin/sh -c`, so arguments
+ * containing special characters are quoted again to reach the session unchanged.
+ */
+const parseCommand = (exec: string): string[] => {
+  const [, argv] = GLib.shell_parse_argv(exec);
+  if (!argv) throw new Error('Failed to parse session command');
+  return argv.map((arg) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : GLib.shell_quote(arg)));
 };
 
 /**
@@ -75,26 +92,42 @@ export const createGreeter = (config: GreeterConfig) => {
 
   const login = async (username: string, password: string, exec: string): Promise<LoginResult> => {
     try {
-      // Step 1: Create session for the given username
-      const createRes = await greetd.createSession(username);
-      if (createRes.type === 'error') throw new Error(createRes.description ?? 'Failed to create session');
+      // Step 1: Parse the session command before authenticating, so that a
+      // broken entry cannot leave an authenticated session behind.
+      const cmd = parseCommand(exec);
 
-      // Step 2: Post password
-      const authRes = await greetd.postAuthResponse(password);
-      if (authRes.type === 'error') {
-        await greetd.cancelSession();
-        throw new Error(authRes.description ?? 'Authentication failed');
+      // Step 2: Create a session and answer greetd's messages. PAM decides how
+      // many there are, and only `success` means the user is authenticated.
+      const notices: string[] = [];
+      let passwordSent = false;
+      let res = await greetd.createSession(username);
+      while (res.type === 'auth_message') {
+        if (res.auth_message_type === 'info' || res.auth_message_type === 'error') {
+          notices.push(res.auth_message);
+          res = await greetd.postAuthResponse();
+        } else if (res.auth_message_type === 'secret' && !passwordSent) {
+          passwordSent = true;
+          res = await greetd.postAuthResponse(password);
+        } else {
+          // Never send the password to a prompt that did not ask for it.
+          throw new Error(`Unsupported authentication prompt: ${res.auth_message}`);
+        }
+      }
+      if (res.type === 'error') {
+        // The description of an auth_error can reveal whether the user exists.
+        const reason = res.error_type === 'auth_error' ? 'Authentication failed' : res.description;
+        throw new Error([reason, ...notices].join('\n'));
       }
 
-      // Step 3: Parse the session command and start it
-      const [, argv] = GLib.shell_parse_argv(exec);
-      if (!argv) throw new Error('Failed to parse session command');
-
-      const startRes = await greetd.startSession(argv);
-      if (startRes.type === 'error') throw new Error(startRes.description ?? 'Failed to start session');
+      // Step 3: Start the session
+      const startRes = await greetd.startSession(cmd);
+      if (startRes.type === 'error') throw new Error(startRes.description);
 
       return { type: 'success' as const };
     } catch (e) {
+      // greetd keeps a failed session around and rejects every new login until
+      // it is cancelled. If greetd is unreachable there is nothing to cancel.
+      await greetd.cancelSession().catch(() => {});
       return {
         type: 'error' as const,
         description: e instanceof Error ? e.message : String(e),
@@ -116,6 +149,7 @@ export const createGreeter = (config: GreeterConfig) => {
    *   password: () => passwordEntry.text,
    *   selectedSession: () => sessions[dropdown.selected],
    *   onLoggingIn: () => { button.sensitive = false; },
+   *   onSuccess: () => app.quit(),
    *   onError: (msg) => { errorLabel.label = msg; },
    * });
    * ```
@@ -140,7 +174,12 @@ export const createGreeter = (config: GreeterConfig) => {
         const result = await login(username, callbacks.password(), session.exec);
 
         if (result.type === 'success') {
-          cache.save(username, session.name);
+          try {
+            cache.save(username, session.name);
+          } catch (e) {
+            // Already logged in: an unwritable cache must not turn that into a failure.
+            console.warn(`tadaima: failed to save login state: ${e}`);
+          }
           callbacks.onSuccess?.();
         } else {
           callbacks.onError(result.description);
@@ -163,8 +202,14 @@ export const createGreeter = (config: GreeterConfig) => {
     cache: {
       /** Last authenticated username, or `""` if no cache. */
       username: cached?.user ?? '',
-      /** Index of last session in `sessions`, or `-1` if not found. */
-      sessionIndex: cached?.session ? sessions.findIndex((s) => s.name === cached.session) : -1,
+      /**
+       * Index of last session in `sessions`, or `0` if there is no cache or the
+       * session is gone. Never negative: GTK throws on a negative `selected`.
+       */
+      sessionIndex: Math.max(
+        0,
+        sessions.findIndex((s) => s.name === cached?.session)
+      ),
     },
     createLoginHandler,
   };
