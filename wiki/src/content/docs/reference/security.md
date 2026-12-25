@@ -11,9 +11,10 @@ The greeter does see every password that is typed into it. Review your greeter a
 
 ## Passwords
 
-- The password is sent to greetd over the Unix socket in `GREETD_SOCK`, once per login attempt, and only in response to the first secret prompt.
-- It is never written to disk, logged, or included in error messages.
-- JavaScript cannot erase strings from memory, so the password stays in the greeter process until it exits. Call `app.quit()` in `onSuccess`, as the examples and templates do.
+- The password is sent to greetd over the Unix socket in `GREETD_SOCK`, once per login attempt, and only in response to a prompt that asks for it (`Password:`).
+- Any other question from PAM, e.g. for a one-time code or the PIN of a security key, goes to the user. The password is never used as the answer, wherever the question comes in the PAM configuration.
+- Passwords and other answers are never written to disk, logged, or included in error messages.
+- JavaScript cannot erase strings from memory, so they stay in the greeter process until it exits. Call `app.quit()` in `onSuccess`, as the examples and templates do.
 
 ## Error messages
 
@@ -30,6 +31,10 @@ Messages that PAM modules address to the user are shown as well. Some of them, s
 
 ## Limitations
 
-- Only password logins are supported. Accounts that need a second factor cannot log in.
+- An expired password cannot be changed on the login screen, because greetd does not support it. The login fails with the message from PAM. Use a text console to change the password.
 - Limiting the number of login attempts is up to PAM, for example with `pam_faillock`.
-- `cage -s` allows switching to other virtual terminals from the login screen. This is intended as a fallback when the greeter does not work. Remove `-s` to turn it off.
+- `cage -s` allows switching to other virtual terminals from the login screen. This is intended as a fallback when the greeter does not work. Text consoles have their own PAM configuration (`login`), so a second factor that is only set up for greetd is not needed there. Remove `-s` to turn switching off.
+
+## Reporting a vulnerability
+
+Please [report it privately on GitHub](https://github.com/Myxogastria0808/tadaima/security/advisories/new) instead of opening a public issue.

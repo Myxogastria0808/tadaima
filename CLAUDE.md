@@ -99,7 +99,7 @@ cage does not support `wlr-layer-shell`, so greeters must use `Gtk.ApplicationWi
 
 ### Library modules (`packages/tadaima/src/libs/`)
 
-- **`client.ts`** — `createGreeter()` factory and `createLoginHandler()` with concurrency guard.
+- **`client.ts`** — `createGreeter()` factory and `createLoginHandler()` with concurrency guard. Answers only PAM's question for the password by itself; other prompts (second factors) go to the UI via `onPrompt`.
 - **`greetd.ts`** — Low-level greetd-ipc(7) protocol: JSON over Unix socket, async GIO streams.
 - **`sessions.ts`** — `SessionManager`: discovers and parses `.desktop` session files.
 - **`cache.ts`** — `CacheManager`: JSON state persistence with atomic writes (temp file + rename).

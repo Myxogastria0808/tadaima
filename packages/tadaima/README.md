@@ -41,6 +41,7 @@ npx @myxogastria0808/create-tadaima my-greeter
 
 - `createGreeter()` -- Factory for session discovery, cache, and login handler
 - `createLoginHandler()` -- Concurrency-guarded login with greetd IPC
+- [Second factors](https://tadaima.yukiosada.work/guide/usage/#second-factors), such as one-time codes and security keys
 - Session discovery from `.desktop` files
 - ... [see more](https://tadaima.yukiosada.work/)
 

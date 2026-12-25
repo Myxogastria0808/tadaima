@@ -45,10 +45,10 @@ On NixOS, use the NixOS module, which puts the sessions of all enabled composito
 
 ## `Unsupported authentication prompt`
 
-**Cause**: PAM asked for more than a password, for example for a one-time code.
+**Cause**: PAM asked for something other than the password, for example for a
+one-time code, and the greeter does not handle questions.
 
-**Fix**: There is none yet, see [Security](/reference/security/#limitations). If your
-accounts need a second factor, use a different greeter instead of removing the factor.
+**Fix**: Pass `onPrompt` to `createLoginHandler`, see [Usage](/guide/usage/#second-factors).
 
 ## The session starts 5 seconds after logging in
 

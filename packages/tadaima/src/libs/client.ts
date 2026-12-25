@@ -33,6 +33,16 @@ export type GreeterConfig = {
 };
 
 /**
+ * A question from PAM that the password does not answer, e.g. for a one-time code.
+ */
+export type AuthPrompt = {
+  /** The question, e.g. `"Verification code: "`, after any messages that came before it. */
+  message: string;
+  /** Whether to hide the answer while it is typed. */
+  secret: boolean;
+};
+
+/**
  * Callbacks for {@link createGreeter}'s `createLoginHandler`.
  *
  * Value callbacks (`username`, `password`, `selectedSession`) are called
@@ -43,12 +53,22 @@ export type GreeterConfig = {
 export type LoginHandlerCallbacks = {
   /** Returns the current username input value. */
   username: () => string;
-  /** Returns the current password input value. */
+  /** Returns the current password input value or, after `onPrompt`, the answer. */
   password: () => string;
   /** Returns the currently selected session, or undefined if none. */
   selectedSession: () => Session | undefined;
-  /** Called when login starts. Use to disable UI, show spinner, etc. */
+  /** Called when login starts or an answer is sent. Use to disable UI, show spinner, etc. */
   onLoggingIn?: () => void;
+  /**
+   * Called when PAM asks for something other than the password. Show the question,
+   * clear the password input (otherwise the password is sent as the answer), and
+   * let the user type. Call the login handler again to send the answer.
+   *
+   * Without this callback, logins that need a second factor fail.
+   */
+  onPrompt?: (prompt: AuthPrompt) => void;
+  /** Called with messages from PAM during the login, e.g. to touch a security key. */
+  onMessage?: (message: string) => void;
   /**
    * Called on successful login. State is already saved at this point.
    *
@@ -59,6 +79,27 @@ export type LoginHandlerCallbacks = {
   /** Called on failure with the error description. */
   onError: (message: string) => void;
 };
+
+/**
+ * The function returned by {@link createGreeter}'s `createLoginHandler`. Call it
+ * on login button click or Enter key, both to log in and to answer a prompt.
+ * Calls are ignored while greetd is busy.
+ */
+export type LoginHandler = {
+  (): Promise<void>;
+  /** Gives up on a login that waits for an answer. `onError` is called as usual. */
+  cancel: () => void;
+};
+
+/**
+ * Whether a prompt asks for the account's password and nothing else.
+ *
+ * PAM only tells the text of a question. Second factors can come first and also
+ * mention a password (`One-time password (OATH) for ...`), so this is strict:
+ * anything it does not recognize is left to the user. greetd does not translate
+ * the text.
+ */
+const asksForPassword = (message: string) => /^password( for .+)?: *$/i.test(message);
 
 /**
  * Turns a `.desktop` `Exec` line into the `cmd` array for `start_session`.
@@ -90,7 +131,13 @@ export const createGreeter = (config: GreeterConfig) => {
   const cache = new CacheManager(config.cachePath);
   const sessionManager = new SessionManager(config.sessionDirs);
 
-  const login = async (username: string, password: string, exec: string): Promise<LoginResult> => {
+  const login = async (
+    username: string,
+    password: string,
+    exec: string,
+    ask: (prompt: AuthPrompt) => Promise<string>,
+    onMessage: (message: string) => void
+  ): Promise<LoginResult> => {
     try {
       // Step 1: Parse the session command before authenticating, so that a
       // broken entry cannot leave an authenticated session behind.
@@ -102,15 +149,18 @@ export const createGreeter = (config: GreeterConfig) => {
       let passwordSent = false;
       let res = await greetd.createSession(username);
       while (res.type === 'auth_message') {
-        if (res.auth_message_type === 'info' || res.auth_message_type === 'error') {
-          notices.push(res.auth_message);
+        const { auth_message_type: type, auth_message: message } = res;
+        if (type === 'info' || type === 'error') {
+          notices.push(message);
+          onMessage(message);
           res = await greetd.postAuthResponse();
-        } else if (res.auth_message_type === 'secret' && !passwordSent) {
+        } else if (type === 'secret' && !passwordSent && asksForPassword(message)) {
           passwordSent = true;
           res = await greetd.postAuthResponse(password);
         } else {
-          // Never send the password to a prompt that did not ask for it.
-          throw new Error(`Unsupported authentication prompt: ${res.auth_message}`);
+          // The UI replaces the messages with the question, so repeat them.
+          const question = [...notices.splice(0), message].join('\n');
+          res = await greetd.postAuthResponse(await ask({ message: question, secret: type === 'secret' }));
         }
       }
       if (res.type === 'error') {
@@ -137,7 +187,8 @@ export const createGreeter = (config: GreeterConfig) => {
 
   /**
    * Creates a login handler function with concurrency guard, session
-   * validation, state persistence, and UI callbacks.
+   * validation, state persistence, support for further prompts (e.g. for a
+   * one-time code), and UI callbacks.
    *
    * @param callbacks - Value getters and event callbacks.
    * @returns An async function to call on login button click or Enter key.
@@ -154,10 +205,32 @@ export const createGreeter = (config: GreeterConfig) => {
    * });
    * ```
    */
-  const createLoginHandler = (callbacks: LoginHandlerCallbacks) => {
+  const createLoginHandler = (callbacks: LoginHandlerCallbacks): LoginHandler => {
     let loggingIn = false;
+    // Set while a login waits for the user to answer a prompt.
+    let pending: { answer: (text: string) => void; abort: (reason: Error) => void } | null = null;
 
-    return async () => {
+    const ask = (prompt: AuthPrompt) =>
+      new Promise<string>((answer, abort) => {
+        if (!callbacks.onPrompt) throw new Error(`Unsupported authentication prompt: ${prompt.message}`);
+        pending = { answer, abort };
+        callbacks.onPrompt(prompt);
+      });
+
+    const cancel = () => {
+      pending?.abort(new Error('Login cancelled'));
+      pending = null;
+    };
+
+    const handleLogin = async () => {
+      if (pending) {
+        const { answer } = pending;
+        const text = callbacks.password();
+        callbacks.onLoggingIn?.();
+        pending = null;
+        answer(text);
+        return;
+      }
       if (loggingIn) return;
 
       const session = callbacks.selectedSession();
@@ -171,7 +244,9 @@ export const createGreeter = (config: GreeterConfig) => {
 
       try {
         const username = callbacks.username();
-        const result = await login(username, callbacks.password(), session.exec);
+        const result = await login(username, callbacks.password(), session.exec, ask, (message) =>
+          callbacks.onMessage?.(message)
+        );
 
         if (result.type === 'success') {
           try {
@@ -186,8 +261,11 @@ export const createGreeter = (config: GreeterConfig) => {
         }
       } finally {
         loggingIn = false;
+        pending = null;
       }
     };
+
+    return Object.assign(handleLogin, { cancel });
   };
 
   const sessions = sessionManager.getSessions();

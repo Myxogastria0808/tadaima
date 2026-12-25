@@ -12,7 +12,7 @@ import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
 It handles the hard parts of building a login screen:
 
-- **Authentication** — communicates with greetd via the [greetd-ipc(7)](https://man.archlinux.org/man/greetd-ipc.7.en) protocol (JSON over Unix socket)
+- **Authentication** — communicates with greetd via the [greetd-ipc(7)](https://man.archlinux.org/man/greetd-ipc.7.en) protocol (JSON over Unix socket), including second factors such as one-time codes and security keys
 - **Session discovery** — reads `.desktop` files from standard XDG directories
 - **State caching** — remembers the last authenticated user and session
 
