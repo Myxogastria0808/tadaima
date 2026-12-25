@@ -34,3 +34,7 @@ Messages that PAM modules address to the user are shown as well. Some of them, s
 - An expired password cannot be changed on the login screen, because greetd does not support it. The login fails with the message from PAM. Use a text console to change the password.
 - Limiting the number of login attempts is up to PAM, for example with `pam_faillock`.
 - `cage -s` allows switching to other virtual terminals from the login screen. This is intended as a fallback when the greeter does not work. Text consoles have their own PAM configuration (`login`), so a second factor that is only set up for greetd is not needed there. Remove `-s` to turn switching off.
+
+## Reporting a vulnerability
+
+Please [report it privately on GitHub](https://github.com/Myxogastria0808/tadaima/security/advisories/new) instead of opening a public issue.
