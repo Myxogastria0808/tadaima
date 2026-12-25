@@ -55,7 +55,7 @@ pattern.
 1. User enters username and password
 2. @myxogastria0808/tadaima sends `create_session` to greetd via Unix socket
 3. greetd returns `auth_message` (or `success` / `error`)
-4. @myxogastria0808/tadaima answers each `auth_message` with `post_auth_message_response` — the password for the first `secret` prompt, no response for `info` and `error` — until greetd returns `success` or `error`. Any other prompt aborts the login.
+4. @myxogastria0808/tadaima answers each `auth_message` with `post_auth_message_response` — the password for the first `secret` prompt that asks for it, no response for `info` and `error`, and an answer from the user for any other prompt — until greetd returns `success` or `error`.
 5. On `success`: @myxogastria0808/tadaima sends `start_session` with the selected session command, and the greeter exits so that greetd can start the session
 6. On any failure: @myxogastria0808/tadaima sends `cancel_session` and returns the error to the UI for display, user can retry
 

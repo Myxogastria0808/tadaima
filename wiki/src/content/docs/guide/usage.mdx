@@ -64,13 +64,13 @@ The `Exec` command of a session is run as is, without starting an X server. Entr
 
 ### Return value
 
-| Property             | Type                                 | Description                                                |
-| -------------------- | ------------------------------------ | ---------------------------------------------------------- |
-| `sessions`           | `Session[]`                          | Available sessions parsed from `.desktop` files            |
-| `sessionNames`       | `string[]`                           | Session display names — convenience for `Gtk.DropDown`     |
-| `cache.username`     | `string`                             | Last authenticated username, or `""` if no cache exists    |
-| `cache.sessionIndex` | `number`                             | Index of last session in `sessions`, or `0` if not found   |
-| `createLoginHandler` | `(callbacks) => () => Promise<void>` | Factory function to create a login handler (see next step) |
+| Property             | Type                          | Description                                                |
+| -------------------- | ----------------------------- | ---------------------------------------------------------- |
+| `sessions`           | `Session[]`                   | Available sessions parsed from `.desktop` files            |
+| `sessionNames`       | `string[]`                    | Session display names — convenience for `Gtk.DropDown`     |
+| `cache.username`     | `string`                      | Last authenticated username, or `""` if no cache exists    |
+| `cache.sessionIndex` | `number`                      | Index of last session in `sessions`, or `0` if not found   |
+| `createLoginHandler` | `(callbacks) => LoginHandler` | Factory function to create a login handler (see next step) |
 
 `sessions` is an array of `Session` objects. Each session has a `name` (display name from the `.desktop` file) and an `exec` (command to launch the session). `sessionNames` is simply `sessions.map(s => s.name)` — provided as a convenience for `Gtk.DropDown.new_from_strings`.
 
@@ -82,10 +82,12 @@ Before building the UI, declare references for the widgets you need to access la
 
 ```tsx
 let usernameEntry!: Gtk.Entry;
+let promptLabel!: Gtk.Label;
 let passwordEntry!: Gtk.PasswordEntry;
 let sessionDropdown!: Gtk.DropDown;
 let errorLabel!: Gtk.Label;
 let loginButton!: Gtk.Button;
+let cancelButton!: Gtk.Button;
 ```
 
 :::note
@@ -101,46 +103,70 @@ The `$` prop is an AGS/Gnim feature — it is a callback that receives the widge
 
 `createLoginHandler` returns an async function you can use directly as a GTK event handler. It handles the full login flow internally: greetd authentication, session validation, concurrency guard (prevents double-clicks), and state persistence.
 
+PAM can ask for more than the password, for example for a one-time code. `showForm` switches between the login form and such a question, see [Second factors](#second-factors).
+
 ```tsx
+// Shows the login form or, while PAM waits for an answer, only its question
+const showForm = (question?: string) => {
+  const asking = question !== undefined;
+  usernameEntry.visible = !asking;
+  sessionDropdown.visible = !asking;
+  promptLabel.visible = asking;
+  promptLabel.label = question ?? '';
+  cancelButton.visible = asking;
+  passwordEntry.placeholderText = asking ? '' : 'Password';
+  passwordEntry.text = '';
+  passwordEntry.grab_focus();
+  loginButton.sensitive = true;
+  loginButton.label = 'Login';
+};
+
 const handleLogin = createLoginHandler({
   username: () => usernameEntry.text,
   password: () => passwordEntry.text,
   selectedSession: () => sessions[sessionDropdown.selected],
   onLoggingIn: () => {
     errorLabel.visible = false;
+    cancelButton.visible = false;
     loginButton.sensitive = false;
     loginButton.label = 'Logging in...';
   },
+  // Something to do, e.g. touch a security key
+  onMessage: (message) => {
+    promptLabel.label = message;
+    promptLabel.visible = true;
+  },
+  // A second factor, e.g. a one-time code. The next call of handleLogin sends the answer.
+  onPrompt: ({ message }) => showForm(message),
   // greetd starts the session once the greeter has exited
   onSuccess: () => app.quit(),
   onError: (message) => {
     errorLabel.label = message;
     errorLabel.visible = true;
-    passwordEntry.text = '';
-    passwordEntry.grab_focus();
-    loginButton.sensitive = true;
-    loginButton.label = 'Login';
+    showForm();
   },
 });
 ```
 
 #### Value callbacks (called at login time)
 
-| Callback          | Type                         | Description                              |
-| ----------------- | ---------------------------- | ---------------------------------------- |
-| `username`        | `() => string`               | Returns the current username input value |
-| `password`        | `() => string`               | Returns the current password input value |
-| `selectedSession` | `() => Session \| undefined` | Returns the currently selected session   |
+| Callback          | Type                         | Description                                                               |
+| ----------------- | ---------------------------- | ------------------------------------------------------------------------- |
+| `username`        | `() => string`               | Returns the current username input value                                  |
+| `password`        | `() => string`               | Returns the current password input value or, after `onPrompt`, the answer |
+| `selectedSession` | `() => Session \| undefined` | Returns the currently selected session                                    |
 
 These are **functions**, not static values. They are called when the user clicks "Login" to read the current widget values at that moment. This is necessary because widget refs are assigned after JSX evaluation via the `$` prop — the variables don't have values yet at the time `createLoginHandler` is called.
 
 #### Event callbacks
 
-| Callback      | Type                        | Required | When it's called                        |
-| ------------- | --------------------------- | -------- | --------------------------------------- |
-| `onLoggingIn` | `() => void`                | No       | Login starts — disable UI, show spinner |
-| `onSuccess`   | `() => void`                | No       | Login succeeded — exit the greeter here |
-| `onError`     | `(message: string) => void` | Yes      | Login failed — show error, re-enable UI |
+| Callback      | Type                           | Required | When it's called                                                       |
+| ------------- | ------------------------------ | -------- | ---------------------------------------------------------------------- |
+| `onLoggingIn` | `() => void`                   | No       | Login starts or an answer is sent — disable UI, show spinner           |
+| `onMessage`   | `(message: string) => void`    | No       | PAM has a message for the user, e.g. to touch a security key — show it |
+| `onPrompt`    | `(prompt: AuthPrompt) => void` | No       | PAM asks for something other than the password — show the question     |
+| `onSuccess`   | `() => void`                   | No       | Login succeeded — exit the greeter here                                |
+| `onError`     | `(message: string) => void`    | Yes      | Login failed — show error, re-enable UI                                |
 
 :::caution[Exit on success]
 greetd starts the session once the greeter has exited, so call `app.quit()` in `onSuccess`. Otherwise greetd waits 5 seconds before it kills the greeter, and the password stays in the entry for that time.
@@ -151,16 +177,40 @@ The cache is saved before `onSuccess` is called.
 
 When the returned handler function is called, it:
 
-1. **Concurrency guard** — if a login is already in progress, returns immediately.
+1. **Concurrency guard** — if a login is already in progress, returns immediately, after sending the answer if there is an open question.
 2. **Session validation** — calls `selectedSession()` and reports an error if `undefined`.
 3. **`onLoggingIn`** — calls the callback so you can update the UI.
-4. **greetd authentication** — sends `create_session` to greetd via Unix socket IPC and answers its messages: the password goes to the first secret prompt, and informational messages are acknowledged. Once greetd reports success, sends `start_session`.
+4. **greetd authentication** — sends `create_session` to greetd via Unix socket IPC and answers its messages: the password goes to the first prompt that asks for it, any other question goes to `onPrompt`, and messages are passed to `onMessage`. Once greetd reports success, sends `start_session`.
 5. **On success** — saves the username and session name to the cache file, then calls `onSuccess`. If the cache cannot be written, a warning is logged and the login continues.
 6. **On error** — cancels the greetd session so that the user can try again, then calls `onError`. A rejected login is always reported as `Authentication failed`, followed by any messages from PAM (e.g. that the account is locked).
 
-:::note[Password logins only]
-There is no way to ask the user a second question. If PAM asks for more than one password, such as a one-time code, the login is cancelled with `Unsupported authentication prompt`. See [Security](/reference/security/).
+### Second factors
+
+Which factors an account needs is up to PAM. On NixOS, for example, this option makes every login need a one-time code from an authenticator app:
+
+```nix
+security.pam.services.greetd.googleAuthenticator.enable = true;
+```
+
+:::caution
+Accounts that have not set up an app can then no longer log in. Run `nix run nixpkgs#google-authenticator` as each user before you enable the option.
 :::
+
+@myxogastria0808/tadaima only answers the question for the password (`Password:`) by itself. Everything else is passed on to your greeter:
+
+- **Questions**, e.g. for a one-time code or the PIN of a security key, go to `onPrompt`. Clear the password entry, let the user type the answer, and call the handler again: it then sends what `password()` returns. There can be several questions, and some PAM modules ask before the password.
+- **Messages**, e.g. to touch a security key, go to `onMessage`.
+
+`onPrompt` receives an object with these fields:
+
+| Field     | Type      | Description                                          |
+| --------- | --------- | ---------------------------------------------------- |
+| `message` | `string`  | The question, after any messages that came before it |
+| `secret`  | `boolean` | Whether to hide the answer while it is typed         |
+
+`handleLogin.cancel()` gives up on a question, and `onError` is called with `Login cancelled`. It has no effect while there is no question, because greetd cannot interrupt PAM while it waits for a security key or a fingerprint.
+
+Without `onPrompt`, a login that needs an answer fails with `Unsupported authentication prompt`.
 
 ## Step 5: Build the GTK UI
 
@@ -186,6 +236,7 @@ const win = (
         onActivate={() => passwordEntry.grab_focus()}
         $={(self) => (usernameEntry = self)}
       />
+      <Gtk.Label label="" visible={false} cssClasses={['prompt']} $={(self) => (promptLabel = self)} />
       <Gtk.PasswordEntry
         placeholderText="Password"
         showPeekIcon={true}
@@ -199,6 +250,7 @@ const win = (
       />
       <Gtk.Label label="" visible={false} cssClasses={['error']} $={(self) => (errorLabel = self)} />
       <Gtk.Button label="Login" onClicked={handleLogin} $={(self) => (loginButton = self)} />
+      <Gtk.Button label="Cancel" visible={false} onClicked={handleLogin.cancel} $={(self) => (cancelButton = self)} />
     </Gtk.Box>
   </Gtk.ApplicationWindow>
 ) as Gtk.ApplicationWindow;
@@ -213,6 +265,7 @@ Key points:
 - **`selected={cache.sessionIndex}`** — pre-selects the last used session in the dropdown.
 - **`onActivate={handleLogin}`** — pressing Enter in the password field triggers login.
 - **`onClicked={handleLogin}`** — clicking the button triggers login.
+- **`onClicked={handleLogin.cancel}`** — gives up on a question from PAM. The button is only visible while there is one.
 - **`$constructor`** — used for `Gtk.DropDown` because it requires a static factory method (`new_from_strings`) instead of property assignment.
 - **`passwordEntry.grab_focus()`** — focuses the password field on startup (username is often pre-filled from cache).
 
@@ -243,6 +296,11 @@ window#greeter {
     color: #cdd6f4;
     border-radius: 8px;
     padding: 8px 12px;
+    margin: 4px 0;
+  }
+
+  .prompt {
+    color: #cdd6f4;
     margin: 4px 0;
   }
 
@@ -296,30 +354,53 @@ const Greeter = (): void => {
 
   // Step 3: Declare widget references
   let usernameEntry!: Gtk.Entry;
+  let promptLabel!: Gtk.Label;
   let passwordEntry!: Gtk.PasswordEntry;
   let sessionDropdown!: Gtk.DropDown;
   let errorLabel!: Gtk.Label;
   let loginButton!: Gtk.Button;
+  let cancelButton!: Gtk.Button;
 
   // Step 4: Create the login handler
+
+  // Shows the login form or, while PAM waits for an answer, only its question
+  const showForm = (question?: string) => {
+    const asking = question !== undefined;
+    usernameEntry.visible = !asking;
+    sessionDropdown.visible = !asking;
+    promptLabel.visible = asking;
+    promptLabel.label = question ?? '';
+    cancelButton.visible = asking;
+    passwordEntry.placeholderText = asking ? '' : 'Password';
+    passwordEntry.text = '';
+    passwordEntry.grab_focus();
+    loginButton.sensitive = true;
+    loginButton.label = 'Login';
+  };
+
   const handleLogin = createLoginHandler({
     username: () => usernameEntry.text,
     password: () => passwordEntry.text,
     selectedSession: () => sessions[sessionDropdown.selected],
     onLoggingIn: () => {
       errorLabel.visible = false;
+      cancelButton.visible = false;
       loginButton.sensitive = false;
       loginButton.label = 'Logging in...';
     },
+    // Something to do, e.g. touch a security key
+    onMessage: (message) => {
+      promptLabel.label = message;
+      promptLabel.visible = true;
+    },
+    // A second factor, e.g. a one-time code. The next call of handleLogin sends the answer.
+    onPrompt: ({ message }) => showForm(message),
     // greetd starts the session once the greeter has exited
     onSuccess: () => app.quit(),
     onError: (message) => {
       errorLabel.label = message;
       errorLabel.visible = true;
-      passwordEntry.text = '';
-      passwordEntry.grab_focus();
-      loginButton.sensitive = true;
-      loginButton.label = 'Login';
+      showForm();
     },
   });
 
@@ -339,6 +420,7 @@ const Greeter = (): void => {
           onActivate={() => passwordEntry.grab_focus()}
           $={(self) => (usernameEntry = self)}
         />
+        <Gtk.Label label="" visible={false} cssClasses={['prompt']} $={(self) => (promptLabel = self)} />
         <Gtk.PasswordEntry
           placeholderText="Password"
           showPeekIcon={true}
@@ -352,6 +434,7 @@ const Greeter = (): void => {
         />
         <Gtk.Label label="" visible={false} cssClasses={['error']} $={(self) => (errorLabel = self)} />
         <Gtk.Button label="Login" onClicked={handleLogin} $={(self) => (loginButton = self)} />
+        <Gtk.Button label="Cancel" visible={false} onClicked={handleLogin.cancel} $={(self) => (cancelButton = self)} />
       </Gtk.Box>
     </Gtk.ApplicationWindow>
   ) as Gtk.ApplicationWindow;
