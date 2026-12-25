@@ -25,10 +25,27 @@ const Greeter = (): void => {
   });
 
   let usernameEntry!: Gtk.Entry;
+  let promptLabel!: Gtk.Label;
   let passwordEntry!: Gtk.PasswordEntry;
   let sessionDropdown!: Gtk.DropDown;
   let errorLabel!: Gtk.Label;
   let loginButton!: Gtk.Button;
+  let cancelButton!: Gtk.Button;
+
+  // Shows the login form or, while PAM waits for an answer, only its question
+  const showForm = (question?: string) => {
+    const asking = question !== undefined;
+    usernameEntry.visible = !asking;
+    sessionDropdown.visible = !asking;
+    promptLabel.visible = asking;
+    promptLabel.label = question ?? '';
+    cancelButton.visible = asking;
+    passwordEntry.placeholderText = asking ? '' : 'Password';
+    passwordEntry.text = '';
+    passwordEntry.grab_focus();
+    loginButton.sensitive = true;
+    loginButton.label = 'Login';
+  };
 
   const handleLogin = createLoginHandler({
     username: () => usernameEntry.text,
@@ -36,18 +53,23 @@ const Greeter = (): void => {
     selectedSession: () => sessions[sessionDropdown.selected],
     onLoggingIn: () => {
       errorLabel.visible = false;
+      cancelButton.visible = false;
       loginButton.sensitive = false;
       loginButton.label = 'Logging in...';
     },
+    // Something to do, e.g. touch a security key
+    onMessage: (message) => {
+      promptLabel.label = message;
+      promptLabel.visible = true;
+    },
+    // A second factor, e.g. a one-time code. The next call of handleLogin sends the answer.
+    onPrompt: ({ message }) => showForm(message),
     // greetd starts the session once the greeter has exited
     onSuccess: () => app.quit(),
     onError: (message) => {
       errorLabel.label = message;
       errorLabel.visible = true;
-      passwordEntry.text = '';
-      passwordEntry.grab_focus();
-      loginButton.sensitive = true;
-      loginButton.label = 'Login';
+      showForm();
     },
   });
 
@@ -74,6 +96,7 @@ const Greeter = (): void => {
             onActivate={() => passwordEntry.grab_focus()}
             $={(self) => (usernameEntry = self)}
           />
+          <Gtk.Label label="" visible={false} cssClasses={['prompt']} $={(self) => (promptLabel = self)} />
           <Gtk.PasswordEntry
             placeholderText="Password"
             showPeekIcon={true}
@@ -87,6 +110,12 @@ const Greeter = (): void => {
           />
           <Gtk.Label label="" visible={false} cssClasses={['error']} $={(self) => (errorLabel = self)} />
           <Gtk.Button label="Login" onClicked={handleLogin} $={(self) => (loginButton = self)} />
+          <Gtk.Button
+            label="Cancel"
+            visible={false}
+            onClicked={handleLogin.cancel}
+            $={(self) => (cancelButton = self)}
+          />
         </Gtk.Box>
       </Gtk.Overlay>
     </Gtk.ApplicationWindow>
