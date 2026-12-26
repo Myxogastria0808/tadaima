@@ -40,6 +40,7 @@
         buildInputs = [
           pkgs.nodejs
           pkgs.corepack
+          pkgs.gitleaks
           ags.packages.${system}.default
         ];
       };

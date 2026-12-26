@@ -31,10 +31,12 @@
     "nix:build:simple": "sh scripts/build.sh simple",
     "nix:build:image": "sh scripts/build.sh image",
     "nix:build:movie": "sh scripts/build.sh movie",
-    "nix:build": "sh scripts/build.sh"
+    "nix:build": "sh scripts/build.sh",
+    "prepare": "lefthook install"
   },
   "devDependencies": {
     "browser-sync": "catalog:typedoc",
+    "lefthook": "^2.3.3",
     "oxfmt": "catalog:",
     "oxlint": "catalog:"
   },

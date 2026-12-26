@@ -44,6 +44,12 @@ pnpm run lint               # Lint with auto-fix (oxlint + eslint)
 pnpm run lint:check         # Check lint (CI)
 ```
 
+### Git hooks
+
+[lefthook](https://github.com/evilmartians/lefthook) runs `fmt`, `lint:check`, `create-tadaima:build` and gitleaks before every commit (`lefthook.yml`). `pnpm install` installs the hooks. gitleaks comes from the Nix dev shell, so commit from there.
+
+In CI, `ci.yaml` calls `lefthook.yaml`, which runs the hooks on all files, fails if they change a file, and scans the history with gitleaks.
+
 ### Tests
 
 ```sh
