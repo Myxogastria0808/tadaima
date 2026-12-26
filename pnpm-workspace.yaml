@@ -36,6 +36,10 @@ onlyBuiltDependencies:
   - sharp
   - workerd
 
+# the prepare script installs the hooks
+ignoredBuiltDependencies:
+  - lefthook
+
 # svgo 4.1.0 still depends on versions with known advisories. The entries are bound to that
 # release, so they stop applying (and can be removed) once svgo is updated.
 overrides:
