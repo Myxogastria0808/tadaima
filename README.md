@@ -8,6 +8,7 @@
 ![GitHub License](https://img.shields.io/github/license/Myxogastria0808/tadaima?style=flat-square)
 [![Built with Starlight](https://astro.badg.es/v2/built-with-starlight/tiny.svg)](https://starlight.astro.build)
 [![RenovateBot](https://img.shields.io/badge/RenovateBot-1A1F6C?style=flat-square&logo=renovate&logoColor=fff)](#)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Myxogastria0808/tadaima)
 
 > [!WARNING]
 > This project is under active development and not yet stable. APIs may change without notice.
@@ -44,3 +45,12 @@ Build your own Linux login screen with GTK4 and TypeScript (JSX). tadaima handle
 ```sh
 npx @myxogastria0808/create-tadaima my-greeter
 ```
+
+## DeepWiki
+
+> [!WARNING]
+> The accuracy of the contents of generated deepwiki has not been verified by me.
+>
+> I recommend that you look at the documentation at [Wiki](https://tadaima.yukiosada.work/).
+
+https://deepwiki.com/Myxogastria0808/tadaima/
